@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>طقس محافظة معان</title>
+  <style>
+    :root{
+      --bg:#f3faf7;
+      --card:#ffffff;
+      --text:#0f172a;
+      --muted:#64748b;
+      --brand:#10b981;
+      --soft:#d1fae5;
+      --shadow:0 8px 24px rgba(2,6,23,.08);
+      --radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:system-ui,"Noto Kufi Arabic",sans-serif;
+      background:radial-gradient(1200px 600px at 50% -200px, #e6fcf3 0%, transparent 60%), var(--bg);
+      color:var(--text);
+    }
+    a{color:inherit;text-decoration:none}
+    .topbar{
+      position:sticky;top:0;z-index:10;
+      background:var(--card);
+      box-shadow:var(--shadow);
+    }
+    .container{max-width:1100px;margin:0 auto;padding:18px}
+    .row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+    .brand{font-weight:800;font-size:20px}
+    .brand small{display:block;font-weight:500;font-size:12px;color:var(--muted)}
+    nav a{padding:8px 12px;border-radius:12px;color:var(--muted)}
+    nav a.active{color:var(--brand);font-weight:700}
+    .search{margin-inline-start:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .input{padding:12px 14px;border:1px solid #e2e8f0;border-radius:14px;background:#fff;outline:none}
+    .btn{background:var(--brand);color:#fff;padding:12px 14px;border:none;border-radius:14px;cursor:pointer;font-weight:700}
+    .grid{display:grid;grid-template-columns: 300px 1fr;gap:18px;margin-top:18px}
+    .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+    .muted{color:var(--muted)}
+    .now{display:grid;grid-template-columns:160px 1fr;gap:14px;align-items:center}
+    .iconBox{width:160px;height:160px;border-radius:16px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:68px}
+    .big{font-size:44px;font-weight:900}
+    .meta{display:flex;flex-wrap:wrap;gap:10px;color:var(--muted)}
+    .meta span{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;background:#f8fafc;border-radius:10px}
+    .list{display:flex;flex-direction:column;gap:10px}
+    .item{background:#f8fafc;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+    .days{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+    .day{padding:12px;border-radius:14px;background:#f8fafc;text-align:center}
+    .day .w{font-size:28px}
+    footer{margin:26px 0;color:var(--muted);text-align:center}
+
+    /* Spinner */
+    .spinner{
+      width:32px;height:32px;
+      border:3px solid var(--soft);
+      border-top-color:var(--brand);
+      border-radius:50%;
+      animation:spin 1s linear infinite;
+      margin:auto;
+    }
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* رسالة الخطأ */
+    .error{
+      background:#fee2e2;color:#b91c1c;
+      padding:10px;border-radius:10px;
+      text-align:center;font-weight:600;
+      margin:10px 0;
+    }
+
+    @media (max-width:900px){
+      .grid{grid-template-columns:1fr}
+      .now{grid-template-columns:1fr}
+      .iconBox{width:120px;height:120px;font-size:54px;margin:0 auto}
+      .search{width:100%}
+      .search input{flex:1;min-width:140px}
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container row">
+      <div class="brand">طقس محافظة معان <small>توقعات جوية دقيقة لجنوب الأردن</small></div>
+      <nav class="row" style="gap:6px">
+        <a class="active" href="#home">الرئيسية</a>
+        <a href="#about">عن الصفحة</a>
+        <a href="#contact">تواصل معنا</a>
+      </nav>
+      <div class="search">
+        <button id="detectBtn" class="btn" title="استخدم موقعي">📍</button>
+        <input id="q" class="input" placeholder="ابحث باسم المدينة — مثال: معان، عمان" />
+        <button id="go" class="btn">بحث</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="grid">
+      <aside class="card">
+        <h3>تفاصيل إضافية</h3>
+        <div class="list" id="extra">
+          <div class="item"><span class="muted">الضغط</span><strong id="pressure">-- hPa</strong></div>
+          <div class="item"><span class="muted">شروق الشمس</span><strong id="sunrise">--:--</strong></div>
+          <div class="item"><span class="muted">غروب الشمس</span><strong id="sunset">--:--</strong></div>
+          <div class="item"><span class="muted">الرؤية</span><strong id="visibility">-- كم</strong></div>
+        </div>
+      </aside>
+
+      <section class="card">
+        <div id="errorBox"></div>
+        <div class="now">
+          <div class="iconBox" id="icon">⛅</div>
+          <div>
+            <div class="muted" id="place">—</div>
+            <div class="big" id="temp">—</div>
+            <div class="meta">
+              <span>🌡️ المحسوس: <b id="apparent">—</b></span>
+              <span>💧 رطوبة: <b id="humidity">—</b></span>
+              <span>🌬️ رياح: <b id="wind">—</b></span>
+              <span>🧭 اتجاه: <b id="winddir">—</b></span>
+            </div>
+            <div class="muted" style="margin-top:8px">عرض يومي (عظمى / صغرى)</div>
+          </div>
+        </div>
+        <h3 style="margin-top:10px">توقعات 5 أيام</h3>
+        <div class="days" id="days"></div>
+      </section>
+    </div>
+    <footer>نسخة تجريبية — المعلومات لأغراض العرض فقط.</footer>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const WMO = {0:['سماء صافية','☀️'],1:['صحو غالبًا','🌤️'],2:['غيوم متفرقة','⛅'],3:['غائم','☁️'],61:['مطر خفيف','🌦️'],63:['مطر','🌧️'],65:['مطر غزير','🌧️'],71:['ثلوج خفيفة','🌨️'],73:['ثلوج','🌨️'],75:['ثلوج كثيفة','❄️']};
+    const fmtTime = s => new Date(s).toLocaleTimeString('ar', {hour:'2-digit', minute:'2-digit'});
+    const fmtDay = s => new Date(s).toLocaleDateString('ar', {weekday:'short'});
+
+    function showSpinner(){
+      $('temp').innerHTML = '<div class="spinner"></div>';
+      $('errorBox').innerHTML = '';
+    }
+    function showError(msg){
+      $('errorBox').innerHTML = `<div class="error">${msg}</div>`;
+    }
+
+    async function geocodeByName(name){
+      const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=ar&format=json`);
+      const j = await r.json();
+      if(!j.results || !j.results.length) throw new Error('لم يتم العثور على المدينة');
+      const g = j.results[0];
+      return {lat:g.latitude, lon:g.longitude, name:g.name, country:g.country};
+    }
+
+    async function fetchWeather(lat, lon){
+      const params = new URLSearchParams({
+        latitude:lat, longitude:lon,
+        current:['temperature_2m','relative_humidity_2m','apparent_temperature','pressure_msl','wind_speed_10m','wind_direction_10m','weather_code','visibility'],
+        daily:['sunrise','sunset','temperature_2m_max','temperature_2m_min','weather_code'],
+        timezone:'auto'
+      });
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+      return r.json();
+    }
+
+    function setNow(place, data){
+      const c = data.current;
+      const [desc, emoji] = WMO[c.weather_code] || ['—','❔'];
+      $('place').textContent = place;
+      $('temp').textContent = `${Math.round(c.temperature_2m)}°C — ${desc}`;
+      $('apparent').textContent = `${Math.round(c.apparent_temperature)}°C`;
+      $('humidity').textContent = `${Math.round(c.relative_humidity_2m)}%`;
+      $('wind').textContent = `${Math.round(c.wind_speed_10m)} م/ث`;
+      $('winddir').textContent = `${Math.round(c.wind_direction_10m)}°`;
+      $('pressure').textContent = `${Math.round(c.pressure_msl)} hPa`;
+      $('icon').textContent = emoji;
+      $('visibility').textContent = (c.visibility/1000).toFixed(1) + ' كم';
+      $('sunrise').textContent = fmtTime(data.daily.sunrise[0]);
+      $('sunset').textContent = fmtTime(data.daily.sunset[0]);
+    }
+
+    function setDays(data){
+      const box = $('days');
+      box.innerHTML = '';
+      for(let i=0;i<5;i++){
+        const [desc, emoji] = WMO[data.daily.weather_code[i]] || ['—','❔'];
+        box.innerHTML += `<div class="day">
+          <div class="muted">${fmtDay(data.daily.time[i])}</div>
+          <div class="w">${emoji}</div>
+          <div style="font-weight:800">${Math.round(data.daily.temperature_2m_max[i])}° / ${Math.round(data.daily.temperature_2m_min[i])}°</div>
+          <div class="muted" style="font-size:12px">${desc}</div>
+        </div>`;
+      }
+    }
+
+    async function runByName(name){
+      try{
+        showSpinner();
+        const g = await geocodeByName(name);
+        const data = await fetchWeather(g.lat, g.lon);
+        setNow(`${g.name}، ${g.country}`, data);
+        setDays(data);
+      }catch(e){ showError(e.message); }
+    }
+
+    $('go').addEventListener('click', ()=>{ if($('q').value.trim()) runByName($('q').value.trim()); });
+    $('q').addEventListener('keydown', e=>{ if(e.key==='Enter') $('go').click(); });
+
+    $('detectBtn').addEventListener('click', ()=>{
+      navigator.geolocation.getCurrentPosition(async pos=>{
+        showSpinner();
+        const data = await fetchWeather(pos.coords.latitude, pos.coords.longitude);
+        setNow('موقعي الحالي', data);
+        setDays(data);
+      }, ()=> showError('تعذر تحديد الموقع'));
+    });
+
+    runByName('معان');
+  </script>
+</body>
+</html>
